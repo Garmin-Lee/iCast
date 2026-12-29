@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/capability-schema.json",
+  "identifier": "default",
+  "description": "Default narrow capability for the iCast desktop window.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "dialog:default"
+  ]
+}

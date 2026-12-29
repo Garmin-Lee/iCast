@@ -1,0 +1,90 @@
+name: 问题报告
+description: 报告可复现的功能缺陷、兼容性或稳定性问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请确认：
+        - 已使用最新发布版或当前主分支构建
+        - 已搜索是否存在相同 Issue
+        - 日志和截图中已去掉 UDID、设备名和私人画面
+
+        安全问题请按 `SECURITY.md` 私下报告，不要使用本模板。
+  - type: input
+    id: version
+    attributes:
+      label: iCast 版本
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows 版本
+      options:
+        - Windows 11 x64
+        - Windows 10 x64
+        - 其他（请在补充说明中写明）
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 连接方式
+      options:
+        - 有线 USB
+        - 无线 AirPlay
+        - 两者都有
+        - 与投屏会话无关
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: iPhone 型号与 iOS 版本
+      description: 例如 iPhone 17 / iOS 26.x。请勿填写 UDID。
+      placeholder: ProductType / iOS 版本
+    validations:
+      required: false
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题摘要
+      description: 实际发生了什么，以及你期望的行为。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息
+      description: 可粘贴 `icast-core diagnostics` 的输出。请先删除设备标识。
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志
+      description: 可附上脱敏后的核心日志片段。不要上传未脱敏的 USB 抓包。
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充说明
+      description: 是否安装了 Apple Devices / Apple Mobile Device Support、WebView2，以及有线时是否出现过驱动安装弹窗。
+    validations:
+      required: false

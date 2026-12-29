@@ -1,0 +1,52 @@
+name: 功能建议
+description: 提议新的能力或对现有流程的改进
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请描述使用场景和期望结果。iCast 当前聚焦 Windows x64 上的 iPhone 有线与无线投屏。
+        请勿在此提交安全漏洞细节。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 当前流程里缺少什么，或哪里不够用。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 希望软件如何表现。若涉及有线、无线、音频、驱动或无头接口，请分别说明。
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关部分
+      options:
+        - 有线投屏
+        - 无线投屏
+        - 音频
+        - 界面与窗口
+        - 驱动与安装
+        - 无头接口 / CLI
+        - 构建与发布
+        - 文档
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 已考虑的替代做法
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充说明
+    validations:
+      required: false

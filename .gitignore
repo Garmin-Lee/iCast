@@ -1,0 +1,48 @@
+# Rust / Tauri
+target/
+**/target/
+
+# 本机构建与运行库缓存
+build/
+runtime/
+deps/
+dist/
+outputs/
+
+# 前端依赖（若本地安装）
+node_modules/
+
+# 本机配置与日志
+**/logs/
+**/settings.json
+
+# 构建产物与发行包
+*.exe
+*.dll
+*.pdb
+*.zip
+*.sha256
+
+# 本机工具链与编辑器
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# 系统与临时文件
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+*.log
+
+# 切勿提交 Apple 专有安装包或签名材料
+AppleMobileDeviceSupport64.msi
+iTunes64Setup.exe
+*.pfx
+*.p12
+*.pem
+*.snk
+.env
+.env.*
