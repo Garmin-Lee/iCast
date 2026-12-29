@@ -16,7 +16,7 @@ icast-protocol.workspace = true
 icast-updater.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tauri = { workspace = true, features = [] }
+tauri = { workspace = true, features = ["custom-protocol"] }
 tauri-plugin-dialog.workspace = true
 tauri-plugin-single-instance.workspace = true
 
