@@ -1,7 +1,7 @@
 'use strict';
 // Opt-in local AirPlay + JSON-RPC end-to-end smoke test against icast-core.exe.
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
@@ -24,6 +24,38 @@ function query(port, request) {
       }
     });
     client.on('close', () => resolve(data));
+  });
+}
+
+function rtspSequence(port, requests) {
+  return new Promise((resolve, reject) => {
+    const client = net.connect(port, '127.0.0.1');
+    const responses = [];
+    let buffer = Buffer.alloc(0);
+    client.setTimeout(4000, () => client.destroy(new Error(`AirPlay RTSP sequence timed out after ${responses.length}/${requests.length} responses`)));
+    client.on('error', reject);
+    client.on('connect', () => client.write(requests[0]));
+    client.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (responses.length < requests.length) {
+        const header = buffer.indexOf('\r\n\r\n');
+        if (header < 0) return;
+        const text = buffer.subarray(0, header + 4).toString('latin1');
+        const length = Number(/Content-Length:\s*(\d+)/i.exec(text)?.[1] || 0);
+        const end = header + 4 + length;
+        if (buffer.length < end) return;
+        responses.push(buffer.subarray(0, end));
+        buffer = buffer.subarray(end);
+        if (responses.length < requests.length) client.write(requests[responses.length]);
+      }
+      client.destroy();
+      resolve(responses);
+    });
+    client.on('close', () => {
+      if (responses.length !== requests.length) {
+        reject(new Error(`AirPlay RTSP connection closed after ${responses.length}/${requests.length} responses`));
+      }
+    });
   });
 }
 
@@ -111,11 +143,31 @@ async function main() {
     assert.ok(combinedInfo.includes('<integer>1518337783</integer>'), 'Combined mode feature mask mismatch: ' + combinedInfo);
 
     const playBody = 'Content-Location: http://192.168.1.99:54321/IMG_0001.mov\nStart-Position: 0.0\n';
-    const playResp = await query(
-      7001,
-      `POST /play HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/parameters\r\nContent-Length: ${Buffer.byteLength(playBody)}\r\nConnection: close\r\n\r\n${playBody}`,
+    // Binary plist request body: {"Content-Location": "http://192.168.1.99:54321/IMG_0001.mov"}.
+    const playPlist = Buffer.from(
+      'YnBsaXN0MDDRAQJfEBBDb250ZW50LUxvY2F0aW9uXxAmaHR0cDovLzE5Mi4xNjguMS45OTo1NDMyMS9JTUdfMDAwMS5tb3YICx4AAAAAAAABAQAAAAAAAAADAAAAAAAAAAAAAAAAAAAARw==',
+      'base64',
     );
-    assert.match(playResp, /^HTTP\/1\.[01] 200/);
+    const fairplaySetup = Buffer.alloc(16);
+    fairplaySetup.write('FPLY', 0, 'ascii');
+    fairplaySetup[4] = 3;
+    const fairplayHandshake = Buffer.alloc(164);
+    fairplayHandshake.write('FPLY', 0, 'ascii');
+    fairplayHandshake[4] = 3;
+    const rtspRequest = (cseq, route, body, contentType) => Buffer.concat([
+      Buffer.from(`POST ${route} RTSP/1.0\r\nCSeq: ${cseq}\r\nUser-Agent: AirPlay/550.10\r\nConnection: keep-alive\r\nContent-Type: ${contentType}\r\nContent-Length: ${body.length}\r\n\r\n`, 'ascii'),
+      body,
+    ]);
+    const [fairplayOne, fairplayTwo, playResp] = await rtspSequence(7001, [
+      rtspRequest(2, '/fp-setup', fairplaySetup, 'application/octet-stream'),
+      rtspRequest(3, '/fp-setup', fairplayHandshake, 'application/octet-stream'),
+      rtspRequest(4, '/play', playPlist, 'application/x-apple-binary-plist'),
+    ]);
+    assert.match(fairplayOne.subarray(0, 12).toString('latin1'), /^RTSP\/1\.0 200/);
+    assert.equal(fairplayOne.length - fairplayOne.indexOf('\r\n\r\n') - 4, 142);
+    assert.match(fairplayTwo.subarray(0, 12).toString('latin1'), /^RTSP\/1\.0 200/);
+    assert.equal(fairplayTwo.length - fairplayTwo.indexOf('\r\n\r\n') - 4, 32);
+    assert.match(playResp.subarray(0, 12).toString('latin1'), /^RTSP\/1\.0 200/);
 
     const waitMedia = async (pred, ms = 6000) => {
       const end = Date.now() + ms;
@@ -144,9 +196,9 @@ async function main() {
     assert.ok(info.includes('<integer>1518337766</integer>'), 'Compatibility mode feature mask mismatch: ' + info);
     const blockedPlay = await query(
       7001,
-      `POST /play HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/parameters\r\nContent-Length: ${Buffer.byteLength(playBody)}\r\nConnection: close\r\n\r\n${playBody}`,
+      `POST /play RTSP/1.0\r\nCSeq: 3\r\nUser-Agent: AirPlay/550.10\r\nContent-Type: text/parameters\r\nContent-Length: ${Buffer.byteLength(playBody)}\r\nConnection: close\r\n\r\n${playBody}`,
     );
-    assert.match(blockedPlay, /^HTTP\/1\.[01] 403/);
+    assert.match(blockedPlay, /^RTSP\/1\.0 403/);
     const plist = await query(5001, 'GET /info RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AirPlay/550.10\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
     assert.match(plist, /^RTSP\/1\.0 200/);
     assert.ok(plist.includes('bplist00') && plist.includes(name), 'AirPlay identity mismatch after settings restart');
@@ -173,7 +225,7 @@ async function main() {
     throw err;
   } finally {
     if (child && child.exitCode === null) {
-      child.kill();
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
       await new Promise((r) => child.once('exit', r));
     }
     try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
